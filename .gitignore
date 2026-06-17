@@ -5,6 +5,7 @@ gradle/
 billing-*.xlsx
 *.pptx
 *.log
+*.zip
 .env
 application-secret.properties
 src/main/resources/application-secret.properties
