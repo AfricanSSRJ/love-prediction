@@ -252,19 +252,9 @@ public class LoveRecordServiceImpl implements LoveRecordService {
     }
 
     private String describeRule(String feature, double value, double threshold, boolean goLeft) {
-        String label;
-        if ("like".equals(feature)) {
-            label = "你对对方的喜欢程度";
-        } else if ("weighted_rating".equals(feature)) {
-            label = "综合评分";
-        } else if ("shared_interests_o".equals(feature)) {
-            label = "共同兴趣评分";
-        } else if ("guess_prob_liked".equals(feature)) {
-            label = "你判断对方喜欢你的可能性";
-        } else {
-            label = feature;
-        }
-        return String.format("%s %.1f %s模型阈值 %.1f", label, value, goLeft ? "不高于" : "高于", threshold);
+        String direction = goLeft ? "偏保守" : "偏积极";
+        return String.format("模型查看「%s」：你的数值是 %.1f，历史样本里的分界线是 %.1f，所以进入%s分支",
+                featureLabel(feature), value, threshold, direction);
     }
 
     private String buildReason(int percent, double[] features, List<String> pathRules) {
@@ -278,12 +268,14 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         }
         List<String> factors = buildFactorReasons(features);
         StringBuilder reason = new StringBuilder(advice);
+        reason.append("\n\n先说明：这些输入不是分别投票后简单相加。模型会先把年龄、评分、偏好权重、共同兴趣和反馈信号整理成一组画像，再沿着历史数据学到的判断路线，一步步缩小到相似人群，最后取这类人群在 Speed Dating 数据集中的真实匹配比例作为概率。");
         if (!factors.isEmpty()) {
-            reason.append("\n综合依据：\n").append(numberedLines(factors));
+            reason.append("\n\n你的输入如何参与计算：\n").append(numberedLines(factors));
         }
         if (!pathRules.isEmpty()) {
-            reason.append("\n决策路径参考：\n").append(numberedLines(pathRules));
-            reason.append("\n说明：决策路径里的 6.3、6.9、4.8 这类数字不是人工设定的满分标准，而是决策树从历史速配样本中学到的分界阈值；模型会判断当前输入在这些阈值的高低哪一侧，再进入对应分支计算概率。");
+            reason.append("\n\n这一次模型实际走过的判断路线：\n").append(numberedLines(pathRules));
+            reason.append("\n\n怎样理解这条路线：上面出现的几个指标，是模型在当前这组输入下认为最能继续区分结果的几个问题；没有出现在路线里的指标并不是没用，它们已经参与了综合评分、画像描述，或者会在其他输入组合的分支中发挥作用。");
+            reason.append("\n\n分界线说明：6.3、6.9、4.8 这类数字不是人工规定的及格线，而是模型从历史速配样本中自动学到的分界点。比如分界线 6.3 的意思是，历史数据里在这个数值两侧的人群，后续匹配结果出现了比较明显的差异。");
         }
         return reason.toString();
     }
@@ -304,14 +296,25 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         double ageGap = x[0];
         double sameRace = x[1];
         double attractive = x[2];
+        double sincere = x[3];
+        double intelligence = x[4];
         double funny = x[5];
+        double ambition = x[6];
         double sharedInterests = x[7];
+        double attractiveImportant = x[8];
+        double sincereImportant = x[9];
+        double intelligenceImportant = x[10];
+        double funnyImportant = x[11];
+        double ambitionImportant = x[12];
+        double sharedInterestsImportant = x[13];
         double interestsCorrelate = x[14];
         double like = x[15];
         double guessProbLiked = x[16];
         double weightedRating = x[17];
 
-        factors.add(String.format("偏好加权后的综合评分为 %.1f，%s", weightedRating,
+        factors.add(String.format("综合评分 %.1f：它不是单独填写的一项，而是把吸引力 %.1f、真诚度 %.1f、聪明程度 %.1f、幽默感 %.1f、上进心 %.1f、共同兴趣 %.1f 按你设置的重视程度加权算出来的，所以六个评分和六个权重都已经参与计算",
+                weightedRating, attractive, sincere, intelligence, funny, ambition, sharedInterests));
+        factors.add(String.format("综合评价：%s", 
                 level(weightedRating, 7.0, 5.5, "整体吸引力较强", "整体评价中等", "整体评价偏保守")));
         factors.add(String.format("共同兴趣评分为 %.1f，%s", sharedInterests,
                 level(sharedInterests, 7.0, 5.0, "互动话题基础较好", "仍有一定共同话题", "共同话题基础偏弱")));
@@ -335,7 +338,68 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         if (attractive >= 7.0 && funny >= 7.0) {
             factors.add("吸引力和幽默感评分都较高，初始好感基础较好");
         }
+        factors.add(String.format("你的偏好权重也会改变综合评分：吸引力 %.0f、真诚 %.0f、聪明 %.0f、幽默 %.0f、上进心 %.0f、共同兴趣 %.0f；权重越高，对综合评分影响越大",
+                attractiveImportant, sincereImportant, intelligenceImportant, funnyImportant,
+                ambitionImportant, sharedInterestsImportant));
         return factors;
+    }
+
+    private String featureLabel(String feature) {
+        if ("age_gap".equals(feature)) {
+            return "年龄差";
+        }
+        if ("samerace".equals(feature)) {
+            return "文化背景是否相近";
+        }
+        if ("attractive_o".equals(feature)) {
+            return "吸引力评分";
+        }
+        if ("sinsere_o".equals(feature)) {
+            return "真诚度评分";
+        }
+        if ("intelligence_o".equals(feature)) {
+            return "聪明程度评分";
+        }
+        if ("funny_o".equals(feature)) {
+            return "幽默感评分";
+        }
+        if ("ambitous_o".equals(feature)) {
+            return "上进心评分";
+        }
+        if ("shared_interests_o".equals(feature)) {
+            return "共同兴趣评分";
+        }
+        if ("attractive_important".equals(feature)) {
+            return "你对吸引力的重视程度";
+        }
+        if ("sincere_important".equals(feature)) {
+            return "你对真诚的重视程度";
+        }
+        if ("intellicence_important".equals(feature)) {
+            return "你对聪明程度的重视程度";
+        }
+        if ("funny_important".equals(feature)) {
+            return "你对幽默感的重视程度";
+        }
+        if ("ambtition_important".equals(feature)) {
+            return "你对上进心的重视程度";
+        }
+        if ("shared_interests_important".equals(feature)) {
+            return "你对共同兴趣的重视程度";
+        }
+        if ("interests_correlate".equals(feature)) {
+            return "兴趣相似性";
+        }
+        if ("like".equals(feature)) {
+            return "你对对方的喜欢程度";
+        }
+        if ("guess_prob_liked".equals(feature)) {
+            return "你判断对方喜欢你的可能性";
+        }
+        if ("weighted_rating".equals(feature)) {
+            return "偏好加权后的综合评分";
+        }
+        return feature;
     }
 
     private String level(double value, double high, double middle, String highText, String middleText, String lowText) {

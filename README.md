@@ -76,7 +76,7 @@ src/main/resources
 DB_URL=jdbc:mysql://localhost:3306/springboot_demo?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=utf-8
 DB_USERNAME=your_mysql_username
 DB_PASSWORD=your_mysql_password
-LOVE_ENCRYPTION_KEY=loveconsult-2026
+LOVE_ENCRYPTION_KEY=your_key
 ```
 
 `LOVE_ENCRYPTION_KEY` 需要是 16 字节字符串，用于 AES 加密姓名字段。
@@ -143,19 +143,6 @@ docker build -t love-prediction .
 | `GET` | `/love_record/{id}` | 根据 ID 查询记录 |
 | `POST` | `/love_record` | 新增记录 |
 | `DELETE` | `/love_record/{id}` | 删除记录 |
-
-## 费用控制提醒
-
-如果部署在微信云托管，课程展示结束后建议：
-
-- 将实例副本数最小值设置为 `0`。
-- 关闭公网访问，避免公网请求唤醒实例。
-- 确认 MySQL 已开启自动暂停。
-- 若使用轻量应用服务器，关闭自动续费；包月服务器仅关机通常不会停止续费。
-
-展示前再打开公网访问，并将最小实例数临时设置为 `1` 以减少冷启动等待。
-
-## 后续改进方向
 
 - 增加从 `speeddating.csv` 读取、清洗、训练和导出模型的脚本。
 - 增加模型评估指标，例如准确率、召回率、AUC。
