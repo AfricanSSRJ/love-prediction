@@ -157,7 +157,7 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         }
 
         Prediction prediction = predict(features);
-        return String.format("根据 Speed Dating 数据集模型测算，你向 %s 表白的成功概率约为 %d%%。%s",
+        return String.format("根据 Speed Dating 数据集模型测算，你向 %s 表白的成功概率约为 %d%%。\n%s",
                 nameB.trim(), prediction.percent, prediction.reason);
     }
 
@@ -264,7 +264,7 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         } else {
             label = feature;
         }
-        return String.format("%s %.1f %s %.1f", label, value, goLeft ? "不高于" : "高于", threshold);
+        return String.format("%s %.1f %s模型阈值 %.1f", label, value, goLeft ? "不高于" : "高于", threshold);
     }
 
     private String buildReason(int percent, double[] features, List<String> pathRules) {
@@ -279,12 +279,24 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         List<String> factors = buildFactorReasons(features);
         StringBuilder reason = new StringBuilder(advice);
         if (!factors.isEmpty()) {
-            reason.append(" 综合依据：").append(String.join("；", factors)).append("。");
+            reason.append("\n综合依据：\n").append(numberedLines(factors));
         }
         if (!pathRules.isEmpty()) {
-            reason.append(" 决策路径还参考了：").append(String.join("；", pathRules)).append("。");
+            reason.append("\n决策路径参考：\n").append(numberedLines(pathRules));
+            reason.append("\n说明：决策路径里的 6.3、6.9、4.8 这类数字不是人工设定的满分标准，而是决策树从历史速配样本中学到的分界阈值；模型会判断当前输入在这些阈值的高低哪一侧，再进入对应分支计算概率。");
         }
         return reason.toString();
+    }
+
+    private String numberedLines(List<String> items) {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) {
+                builder.append("\n");
+            }
+            builder.append(i + 1).append(". ").append(items.get(i));
+        }
+        return builder.toString();
     }
 
     private List<String> buildFactorReasons(double[] x) {
