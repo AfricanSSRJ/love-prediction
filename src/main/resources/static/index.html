@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>恋爱预测器</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            min-height: 100vh;
+            font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+            background: #fff7fb;
+            color: #3f2730;
+            padding: 24px;
+        }
+
+        main {
+            width: min(980px, 100%);
+            margin: 0 auto;
+        }
+
+        .panel {
+            background: #ffffff;
+            border: 1px solid #f3c9d7;
+            border-radius: 8px;
+            box-shadow: 0 18px 48px rgba(142, 60, 88, 0.12);
+            overflow: hidden;
+        }
+
+        header {
+            padding: 28px;
+            background: linear-gradient(135deg, #ffe1eb, #fff8ef);
+            border-bottom: 1px solid #f3c9d7;
+        }
+
+        h1 {
+            font-size: clamp(1.7rem, 4vw, 2.6rem);
+            line-height: 1.15;
+            letter-spacing: 0;
+            color: #9f2d57;
+        }
+
+        .sub {
+            margin-top: 10px;
+            color: #77515f;
+            line-height: 1.7;
+            max-width: 760px;
+        }
+
+        .popular-area {
+            margin-top: 16px;
+            color: #8a3b59;
+            font-size: 0.95rem;
+        }
+
+        form {
+            padding: 28px;
+            display: grid;
+            gap: 26px;
+        }
+
+        section {
+            display: grid;
+            gap: 16px;
+        }
+
+        h2 {
+            font-size: 1.05rem;
+            color: #9f2d57;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        label {
+            display: grid;
+            gap: 8px;
+            color: #6d3d4d;
+            font-size: 0.92rem;
+            font-weight: 600;
+        }
+
+        input,
+        select {
+            width: 100%;
+            border: 1px solid #e7b8c8;
+            border-radius: 8px;
+            padding: 11px 12px;
+            font: inherit;
+            background: #fff;
+            color: #3f2730;
+            outline: none;
+        }
+
+        input:focus,
+        select:focus {
+            border-color: #bd4770;
+            box-shadow: 0 0 0 3px rgba(189, 71, 112, 0.14);
+        }
+
+        .range-row {
+            display: grid;
+            grid-template-columns: 1fr 44px;
+            gap: 12px;
+            align-items: center;
+        }
+
+        input[type="range"] {
+            padding: 0;
+            accent-color: #bd4770;
+        }
+
+        .range-value {
+            text-align: right;
+            color: #9f2d57;
+            font-weight: 700;
+        }
+
+        .actions {
+            display: grid;
+            gap: 14px;
+        }
+
+        button {
+            min-height: 48px;
+            border: 0;
+            border-radius: 8px;
+            background: #bd4770;
+            color: #fff;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #a93660;
+        }
+
+        .result-area {
+            min-height: 88px;
+            padding: 18px;
+            border: 1px solid #f0c3d1;
+            border-radius: 8px;
+            background: #fff6f9;
+            color: #7b2f4c;
+            line-height: 1.7;
+            font-weight: 600;
+        }
+
+        footer {
+            color: #8f6875;
+            font-size: 0.86rem;
+            line-height: 1.7;
+        }
+
+        @media (max-width: 720px) {
+            body {
+                padding: 12px;
+            }
+
+            header,
+            form {
+                padding: 20px;
+            }
+
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <div class="panel">
+        <header>
+            <h1>恋爱成功概率预测</h1>
+            <p class="sub">基于 Speed Dating 数据集训练的浅层决策树模型，会结合基础信息、双方评分、偏好权重和兴趣相似度给出预测结果。</p>
+            <div class="popular-area" id="popularArea">正在加载热门查询对象...</div>
+        </header>
+
+        <form id="loveForm">
+            <section>
+                <h2>基础信息</h2>
+                <div class="grid">
+                    <label>
+                        你的名字
+                        <input type="text" id="personA" placeholder="例如：小明" autocomplete="off" required>
+                    </label>
+                    <label>
+                        对方名字
+                        <input type="text" id="personB" placeholder="例如：小红" autocomplete="off" required>
+                    </label>
+                    <label>
+                        你的年龄
+                        <input type="number" id="age" min="16" max="80" value="26">
+                    </label>
+                    <label>
+                        对方年龄
+                        <input type="number" id="targetAge" min="16" max="80" value="26">
+                    </label>
+                    <label>
+                        是否同族裔/文化背景相近
+                        <select id="sameRace">
+                            <option value="0">不确定或不同</option>
+                            <option value="1">相近</option>
+                        </select>
+                    </label>
+                    <label>
+                        你判断对方喜欢你的可能性
+                        <div class="range-row">
+                            <input type="range" id="guessProbLiked" min="1" max="10" step="1" value="5">
+                            <span class="range-value" data-for="guessProbLiked">5</span>
+                        </div>
+                    </label>
+                </div>
+            </section>
+
+            <section>
+                <h2>你对对方的评分</h2>
+                <div class="grid">
+                    <label>吸引力<div class="range-row"><input type="range" id="attractive" min="1" max="10" value="6"><span class="range-value" data-for="attractive">6</span></div></label>
+                    <label>真诚度<div class="range-row"><input type="range" id="sincere" min="1" max="10" value="7"><span class="range-value" data-for="sincere">7</span></div></label>
+                    <label>聪明程度<div class="range-row"><input type="range" id="intelligence" min="1" max="10" value="7"><span class="range-value" data-for="intelligence">7</span></div></label>
+                    <label>幽默感<div class="range-row"><input type="range" id="funny" min="1" max="10" value="7"><span class="range-value" data-for="funny">7</span></div></label>
+                    <label>上进心<div class="range-row"><input type="range" id="ambition" min="1" max="10" value="7"><span class="range-value" data-for="ambition">7</span></div></label>
+                    <label>共同兴趣<div class="range-row"><input type="range" id="sharedInterests" min="1" max="10" value="6"><span class="range-value" data-for="sharedInterests">6</span></div></label>
+                    <label>整体喜欢程度<div class="range-row"><input type="range" id="like" min="1" max="10" value="6"><span class="range-value" data-for="like">6</span></div></label>
+                    <label>兴趣相似性<div class="range-row"><input type="range" id="interestsCorrelate" min="-1" max="1" step="0.01" value="0.21"><span class="range-value" data-for="interestsCorrelate">0.21</span></div></label>
+                </div>
+            </section>
+
+            <section>
+                <h2>你看重什么</h2>
+                <div class="grid">
+                    <label>吸引力权重<div class="range-row"><input type="range" id="attractiveImportant" min="0" max="50" value="20"><span class="range-value" data-for="attractiveImportant">20</span></div></label>
+                    <label>真诚权重<div class="range-row"><input type="range" id="sincereImportant" min="0" max="50" value="18"><span class="range-value" data-for="sincereImportant">18</span></div></label>
+                    <label>聪明权重<div class="range-row"><input type="range" id="intelligenceImportant" min="0" max="50" value="20"><span class="range-value" data-for="intelligenceImportant">20</span></div></label>
+                    <label>幽默权重<div class="range-row"><input type="range" id="funnyImportant" min="0" max="50" value="18"><span class="range-value" data-for="funnyImportant">18</span></div></label>
+                    <label>上进心权重<div class="range-row"><input type="range" id="ambitionImportant" min="0" max="50" value="10"><span class="range-value" data-for="ambitionImportant">10</span></div></label>
+                    <label>共同兴趣权重<div class="range-row"><input type="range" id="sharedInterestsImportant" min="0" max="50" value="11"><span class="range-value" data-for="sharedInterestsImportant">11</span></div></label>
+                </div>
+            </section>
+
+            <div class="actions">
+                <button type="submit">开始预测</button>
+                <div class="result-area" id="result">填写信息后点击按钮，系统会使用数据集模型生成预测结果。</div>
+                <footer>提示：模型来自公开速配实验数据，只适合做课程项目和趣味参考，不代表真实关系中的确定结论。</footer>
+            </div>
+        </form>
+    </div>
+</main>
+
+<script>
+    const form = document.getElementById('loveForm');
+    const resultDiv = document.getElementById('result');
+    const ids = [
+        'personA', 'personB', 'age', 'targetAge', 'sameRace', 'guessProbLiked',
+        'attractive', 'sincere', 'intelligence', 'funny', 'ambition',
+        'sharedInterests', 'like', 'interestsCorrelate', 'attractiveImportant',
+        'sincereImportant', 'intelligenceImportant', 'funnyImportant',
+        'ambitionImportant', 'sharedInterestsImportant'
+    ];
+
+    document.querySelectorAll('input[type="range"]').forEach((input) => {
+        const output = document.querySelector(`[data-for="${input.id}"]`);
+        const sync = () => output.textContent = input.value;
+        input.addEventListener('input', sync);
+        sync();
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const payload = {};
+        ids.forEach((id) => {
+            const element = document.getElementById(id);
+            payload[id] = element.type === 'text' ? element.value.trim() : Number(element.value);
+        });
+
+        if (!payload.personA || !payload.personB) {
+            resultDiv.textContent = '两个名字都不能为空。';
+            return;
+        }
+
+        resultDiv.textContent = '正在根据数据集模型计算...';
+
+        try {
+            const response = await fetch('/api/love', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            });
+            if (!response.ok) {
+                throw new Error('request failed');
+            }
+            const data = await response.json();
+            resultDiv.textContent = data.result;
+        } catch (error) {
+            console.error('请求失败:', error);
+            resultDiv.textContent = '网络有点小波动，请稍后再试。';
+        }
+    });
+
+    async function loadPopular() {
+        try {
+            const response = await fetch('/api/popular');
+            if (!response.ok) {
+                throw new Error('request failed');
+            }
+            const data = await response.json();
+            document.getElementById('popularArea').textContent = data.popular;
+        } catch (error) {
+            document.getElementById('popularArea').textContent = '暂时无法获取热门查询对象。';
+        }
+    }
+
+    window.addEventListener('DOMContentLoaded', loadPopular);
+</script>
+</body>
+</html>
