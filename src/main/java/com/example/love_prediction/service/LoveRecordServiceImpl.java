@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -175,19 +176,19 @@ public class LoveRecordServiceImpl implements LoveRecordService {
     private Prediction predict(Map<String, Object> input) {
         double[] x = toModelFeatures(input);
         int node = 0;
-        String firstRule = "";
+        List<String> pathRules = new ArrayList<>();
         while (FEATURE[node] != -2) {
             int featureIndex = FEATURE[node];
             boolean goLeft = x[featureIndex] <= THRESHOLD[node];
-            if (firstRule.isEmpty()) {
-                firstRule = describeRule(MODEL_FEATURES[featureIndex], x[featureIndex], THRESHOLD[node], goLeft);
+            if (pathRules.size() < 3) {
+                pathRules.add(describeRule(MODEL_FEATURES[featureIndex], x[featureIndex], THRESHOLD[node], goLeft));
             }
             node = goLeft ? LEFT[node] : RIGHT[node];
         }
 
         int percent = (int) Math.round(PROBABILITY[node] * 100);
         percent = Math.max(1, Math.min(99, percent));
-        return new Prediction(percent, buildReason(percent, firstRule));
+        return new Prediction(percent, buildReason(percent, x, pathRules));
     }
 
     private double[] toModelFeatures(Map<String, Object> input) {
@@ -266,7 +267,7 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         return String.format("%s %.1f %s %.1f", label, value, goLeft ? "不高于" : "高于", threshold);
     }
 
-    private String buildReason(int percent, String firstRule) {
+    private String buildReason(int percent, double[] features, List<String> pathRules) {
         String advice;
         if (percent >= 70) {
             advice = "模型认为信号很积极，可以认真推进。";
@@ -275,7 +276,64 @@ public class LoveRecordServiceImpl implements LoveRecordService {
         } else {
             advice = "模型认为当前把握偏低，建议先增加了解和共同话题。";
         }
-        return firstRule.isEmpty() ? advice : advice + " 主要依据：" + firstRule + "。";
+        List<String> factors = buildFactorReasons(features);
+        StringBuilder reason = new StringBuilder(advice);
+        if (!factors.isEmpty()) {
+            reason.append(" 综合依据：").append(String.join("；", factors)).append("。");
+        }
+        if (!pathRules.isEmpty()) {
+            reason.append(" 决策路径还参考了：").append(String.join("；", pathRules)).append("。");
+        }
+        return reason.toString();
+    }
+
+    private List<String> buildFactorReasons(double[] x) {
+        List<String> factors = new ArrayList<>();
+        double ageGap = x[0];
+        double sameRace = x[1];
+        double attractive = x[2];
+        double funny = x[5];
+        double sharedInterests = x[7];
+        double interestsCorrelate = x[14];
+        double like = x[15];
+        double guessProbLiked = x[16];
+        double weightedRating = x[17];
+
+        factors.add(String.format("偏好加权后的综合评分为 %.1f，%s", weightedRating,
+                level(weightedRating, 7.0, 5.5, "整体吸引力较强", "整体评价中等", "整体评价偏保守")));
+        factors.add(String.format("共同兴趣评分为 %.1f，%s", sharedInterests,
+                level(sharedInterests, 7.0, 5.0, "互动话题基础较好", "仍有一定共同话题", "共同话题基础偏弱")));
+        factors.add(String.format("兴趣相似性为 %.2f，%s", interestsCorrelate,
+                level(interestsCorrelate, 0.30, 0.00, "兴趣结构比较接近", "兴趣相似度一般", "兴趣差异较明显")));
+        factors.add(String.format("你判断对方喜欢你的可能性为 %.1f，%s", guessProbLiked,
+                level(guessProbLiked, 7.0, 5.0, "对方反馈信号较积极", "对方反馈信号还不确定", "对方反馈信号偏弱")));
+
+        if (ageGap <= 3.0) {
+            factors.add(String.format("年龄差 %.0f 岁，年龄匹配度较高", ageGap));
+        } else if (ageGap >= 8.0) {
+            factors.add(String.format("年龄差 %.0f 岁，可能带来生活阶段差异", ageGap));
+        }
+
+        if (sameRace >= 0.5) {
+            factors.add("文化背景相近，沟通成本可能更低");
+        }
+        if (like >= 7.0) {
+            factors.add(String.format("你对对方的整体喜欢程度为 %.1f，主观意愿较强", like));
+        }
+        if (attractive >= 7.0 && funny >= 7.0) {
+            factors.add("吸引力和幽默感评分都较高，初始好感基础较好");
+        }
+        return factors;
+    }
+
+    private String level(double value, double high, double middle, String highText, String middleText, String lowText) {
+        if (value >= high) {
+            return highText;
+        }
+        if (value >= middle) {
+            return middleText;
+        }
+        return lowText;
     }
 
     private static class Prediction {
